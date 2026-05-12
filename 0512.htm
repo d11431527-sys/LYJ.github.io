@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouBike 2.0 進階資訊儀表板</title>
+    <style>
+        :root {
+            --primary-color: #f1c40f;
+            --secondary-color: #2c3e50;
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #7f8c8d;
+            --accent-green: #27ae60;
+            --accent-blue: #3498db;
+            --shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            padding: 30px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: var(--secondary-color);
+            margin-bottom: 8px;
+        }
+
+        .auto-refresh-status {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        /* 搜尋與控制區 */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .search-wrapper {
+            flex: 1;
+            position: relative;
+            min-width: 250px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color 0.3s;
+            font-size: 1rem;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-color);
+        }
+
+        .btn-query {
+            background-color: var(--primary-color);
+            color: var(--secondary-color);
+            border: none;
+            padding: 0 25px;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-query:hover {
+            background-color: #f39c12;
+        }
+
+        /* 資料卡片區 */
+        #dashboard-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: #fff;
+            border: 1px solid #f0f0f0;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+            animation: fadeIn 0.5s ease forwards;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .card-header h3 {
+            font-size: 1.1rem;
+            color: var(--secondary-color);
+            flex: 1;
+        }
+
+        .badge-area {
+            background: #eef2f3;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-left: 10px;
+        }
+
+        .card-body {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            background: #f8f9fa;
+        }
+
+        .stat-value {
+            display: block;
+            font-size: 1.4rem;
+            font-weight: 800;
+        }
+
+        .value-rent { color: var(--accent-green); }
+        .value-return { color: var(--accent-blue); }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .card-footer {
+            margin-top: auto;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            border-top: 1px dashed #eee;
+            padding-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .map-link {
+            color: var(--accent-blue);
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .map-link:hover {
+            text-decoration: underline;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading-spinner {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 600px) {
+            .controls { flex-direction: column; }
+            #dashboard-content { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🚲 YouBike 2.0 儀表板</h1>
+        <div class="auto-refresh-status">
+            下次更新剩餘：<span id="countdown">30</span> 秒 |
+            最後更新於：<span id="lastUpdate">尚未更新</span>
+        </div>
+    </header>
+
+    <div class="controls">
+        <div class="search-wrapper">
+            <input type="text" id="searchInput" class="search-input" placeholder="搜尋站點名稱或地址...">
+        </div>
+        <button id="refreshBtn" class="btn-query">立即手動更新</button>
+    </div>
+
+    <div id="dashboard-content">
+        <div class="loading-spinner">載入中...</div>
+    </div>
+</div>
+
+<script>
+    const API_URL = 'https://tcgbusfs.blob.core.windows.net/dotapp/youbike/v2/youbike_immediate.json';
+    const contentArea = document.getElementById('dashboard-content');
+    const searchInput = document.getElementById('searchInput');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const countdownEl = document.getElementById('countdown');
+    const lastUpdateEl = document.getElementById('lastUpdate');
+
+    let allStations = [];
+    let countdownTimer;
+    let refreshSeconds = 30;
+
+    // 格式化時間
+    function getNowTime() {
+        const now = new Date();
+        return now.toLocaleTimeString();
+    }
+
+    // 處理倒數計時
+    function startCountdown() {
+        clearInterval(countdownTimer);
+        let seconds = refreshSeconds;
+        countdownEl.textContent = seconds;
+
+        countdownTimer = setInterval(() => {
+            seconds--;
+            countdownEl.textContent = seconds;
+            if (seconds <= 0) {
+                fetchData();
+            }
+        }, 1000);
+    }
+
+    // 格式化站名
+    function cleanSna(sna) {
+        return sna.replace('YouBike2.0_', '');
+    }
+
+    // 渲染卡片
+    function renderDashboard(data) {
+        const searchTerm = searchInput.value.trim().toLowerCase();
+
+        // 過濾資料
+        const filtered = data.filter(item =>
+            item.sna.toLowerCase().includes(searchTerm) ||
+            item.ar.toLowerCase().includes(searchTerm)
+        );
+
+        // 顯示前 20 筆（避免搜尋時結果過多造成卡頓）
+        const displayData = filtered.slice(0, 20);
+
+        if (displayData.length === 0) {
+            contentArea.innerHTML = '<div class="loading-spinner">找不到符合的站點 🔍</div>';
+            return;
+        }
+
+        contentArea.innerHTML = '';
+        displayData.forEach((station, index) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.animationDelay = `${index * 0.05}s`;
+
+            card.innerHTML = `
+                <div class="card-header">
+                    <h3>${cleanSna(station.sna)}</h3>
+                    <span class="badge-area">${station.sarea}</span>
+                </div>
+                <div class="card-body">
+                    <div class="stat-box">
+                        <span class="stat-value value-rent">${station.available_rent_bikes}</span>
+                        <span class="stat-label">可借車輛</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-value value-return">${station.available_return_bikes}</span>
+                        <span class="stat-label">可還空位</span>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <span>⏱ ${station.mday.split(' ')[1] || station.mday}</span>
+                    <a href="https://www.google.com/maps?q=${station.latitude},${station.longitude}"
+                       target="_blank" class="map-link">📍 地圖導覽</a>
+                </div>
+            `;
+            contentArea.appendChild(card);
+        });
+    }
+
+    // 獲取資料
+    async function fetchData() {
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) throw new Error('API 連線失敗');
+
+            allStations = await response.json();
+            lastUpdateEl.textContent = getNowTime();
+            renderDashboard(allStations);
+            startCountdown(); // 重置倒數
+        } catch (error) {
+            console.error(error);
+            contentArea.innerHTML = `<div class="loading-spinner" style="color:red">更新失敗，請檢查網路連線</div>`;
+        }
+    }
+
+    // 搜尋監聽
+    searchInput.addEventListener('input', () => {
+        renderDashboard(allStations);
+    });
+
+    // 按鈕監聽
+    refreshBtn.addEventListener('click', fetchData);
+
+    // 初始啟動
+    window.onload = fetchData;
+</script>
+
+</body>
+</html>
